@@ -1,6 +1,12 @@
 # @jrmc/face-engine
 
-Local face detection and embedding generation for Node.js. `FaceEngine` accepts a JPEG or PNG path, encoded image bytes, or an RGB frame. `detect()` returns a bounding box, a detection score, and five landmarks per face in the orientation-corrected image. `analyze()` also returns a normalized embedding when a recognition model is configured.
+Detect faces, generate face embeddings, and compare them locally in Node.js.
+
+| Method | Use it to | Returns |
+| --- | --- | --- |
+| [`detect(image)`](#detect-faces) | Locate faces and draw overlays or crop portraits | A bounding box, a detection score, and five landmarks per face |
+| [`analyze(image)`](#generate-face-embeddings) | Generate embeddings to store or compare later | Each detection with a normalized embedding |
+| [`compare(a, b)`](#compare-face-embeddings) | Score the similarity of two faces | A cosine similarity score from −1 to 1 |
 
 Face Engine's code is licensed under the [MIT License](LICENSE). The separately downloaded [model weights](licenses/models/README.md) retain their upstream licenses.
 
@@ -11,6 +17,66 @@ npm install @jrmc/face-engine
 ```
 
 The npm package selects its native addon through optional dependencies. See the [usage guide](docs/usage.md) for setting up the models, processing photos, and storing embeddings in your application.
+
+## Use the API
+
+Initialize the engine with a model manifest. Follow the [usage guide](docs/usage.md) to prepare the models. Both image methods accept a JPEG or PNG path, encoded image bytes, or a packed RGB frame. They return an empty array when no faces are found.
+
+```js
+import { FaceEngine } from '@jrmc/face-engine'
+
+const engine = await FaceEngine.create({ manifest: './profiles/yunet-sface.json' })
+```
+
+Run the following examples with that engine. Call `await engine.close()` in a `finally` block when you are done.
+
+### Detect faces
+
+Use `detect()` to get face geometry with a detection-only manifest or a full recognition profile. Coordinates are in pixels in the orientation-corrected image.
+
+```js
+const detections = await engine.detect('./photos/group.jpg')
+
+for (const { box, detectionScore, landmarks } of detections) {
+  console.log({ box, detectionScore, landmarks })
+}
+```
+
+### Generate face embeddings
+
+Use `analyze()` to get the same geometry plus an embedding for each face. The [`yunet-sface` profile](profiles/yunet-sface.json) produces a normalized 128-value `Float32Array`. Keep the associated `spaceId` when storing an embedding. It identifies the model weights and alignment recipe. A manifest without a recognizer makes `analyze()` reject with `MODEL_INCOMPATIBLE`.
+
+```js
+const faces = await engine.analyze('./photos/group.jpg')
+
+for (const { box, embedding } of faces) {
+  console.log(box, embedding.spaceId, embedding.values.length)
+}
+```
+
+### Compare face embeddings
+
+Pass two `embedding` objects to `compare()`. The method is synchronous, so you can also compare embeddings you previously stored. Both embeddings must share the same `spaceId`.
+
+```js
+const first = await engine.analyze('./photos/portrait-a.jpg')
+const second = await engine.analyze('./photos/portrait-b.jpg')
+
+if (first.length !== 1 || second.length !== 1) {
+  throw new Error('Expected exactly one face in each portrait')
+}
+
+const similarity = engine.compare(first[0].embedding, second[0].embedding)
+console.log(similarity)
+```
+
+Higher scores indicate more similar embeddings. Your application chooses its own identity threshold. Different embedding spaces, invalid vectors, and zero norms cause `INCOMPATIBLE_EMBEDDING`.
+
+From a source checkout, you can also run the comparison script. Pass a third argument to select another manifest.
+
+```sh
+npm run compare -- photos/portrait-a.jpg photos/portrait-b.jpg
+```
 
 ## Project layout
 
@@ -58,30 +124,6 @@ Run the integration tests without downloading the weights using the synthetic gr
 ```sh
 FACE_ENGINE_TEST_MANIFEST=tests/fixtures/manifest.json npm test
 ```
-
-## Analyze an image
-
-The [`yunet-sface` profile](profiles/yunet-sface.json) returns a 128-value `Float32Array` and a `spaceId` that identifies the model weights and alignment recipe. A manifest can omit `recognizer` for detection-only use. Calling `analyze()` with that manifest rejects with `MODEL_INCOMPATIBLE`.
-
-```js
-import { FaceEngine } from '@jrmc/face-engine'
-
-const engine = await FaceEngine.create({ manifest: './profiles/yunet-sface.json' })
-try {
-  const faces = await engine.analyze('./photos/portrait.jpg')
-  console.log(faces.length)
-} finally {
-  await engine.close()
-}
-```
-
-## Compare two portraits
-
-```sh
-npm run compare -- photos/portrait-a.jpg photos/portrait-b.jpg
-```
-
-Each photo must contain exactly one analyzable face. The script prints a cosine similarity score between −1 and 1. Pass a third argument to select another manifest. `engine.compare(a, b)` is synchronous and throws `INCOMPATIBLE_EMBEDDING` for different embedding spaces, invalid vectors, or a zero norm. The calling application sets its own identity threshold.
 
 ## Benchmarks and local installation
 
