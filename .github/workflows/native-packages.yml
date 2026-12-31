@@ -45,12 +45,13 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends build-essential libssl-dev pkg-config unzip
+          sudo apt-get install -y --no-install-recommends build-essential libssl-dev pkg-config qemu-user
       - name: Build and test
         env:
           FACE_ENGINE_TEST_MANIFEST: tests/fixtures/manifest.json
         run: |
           npm ci
+          npm run fetch:onnxruntime
           cargo fmt --all -- --check
           cargo clippy --workspace --locked --release -- -D warnings
           cargo test -p face-core --locked --release
@@ -62,13 +63,7 @@ jobs:
         run: |
           notices="$RUNNER_TEMP/notices"
           mkdir -p "$notices"
-          wheel="$RUNNER_TEMP/onnxruntime.whl"
-          curl --fail --location --retry 3 \
-            https://files.pythonhosted.org/packages/0d/ac/67ebbaab4b3083f2a6b27ee6c4aa400c7f8d6c72b5499aac7e4cd6ba74f5/onnxruntime-1.31.0-cp313-cp313-manylinux_2_28_x86_64.whl \
-            --output "$wheel"
-          printf '%s  %s\n' 37fd78cee5160c7a43a1730ccb3682ffd880af9c9e80385d625c0c2f8b125809 "$wheel" | sha256sum --check
-          unzip -p "$wheel" onnxruntime/LICENSE > "$notices/ONNX-Runtime-LICENSE"
-          unzip -p "$wheel" onnxruntime/ThirdPartyNotices.txt > "$notices/ONNX-Runtime-ThirdPartyNotices.txt"
+          cp vendor/onnxruntime/ONNX-Runtime-* "$notices/"
           cargo install --root "$RUNNER_TEMP/cargo-about" --locked --features cli cargo-about --version 0.9.3
           "$RUNNER_TEMP/cargo-about/bin/cargo-about" generate \
             --manifest-path crates/face-napi/Cargo.toml --config scripts/licenses.toml \
@@ -96,6 +91,17 @@ jobs:
                 node /tmp/smoke.mjs /fixtures/manifest.json
               '
           done
+      - name: Test on a processor without AVX
+        if: matrix.arch == 'x64'
+        run: |
+          mkdir "$RUNNER_TEMP/no-avx"
+          cp dist/scripts/check-installed.js "$RUNNER_TEMP/no-avx/smoke.mjs"
+          manifest="$PWD/tests/fixtures/manifest.json"
+          archives="$PWD/artifacts"
+          cd "$RUNNER_TEMP/no-avx"
+          npm install --offline --ignore-scripts --no-audit --no-fund \
+            "$archives"/jrmc-face-engine-[0-9]*.tgz "$archives"/jrmc-face-engine-linux-x64-gnu-*.tgz
+          qemu-x86_64 -cpu Denverton "$(command -v node)" smoke.mjs "$manifest"
       - name: Upload JavaScript package
         if: matrix.arch == 'x64'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

@@ -1,0 +1,5 @@
+# Links Microsoft's ONNX Runtime, fetched by scripts/fetch-onnxruntime.ts. It picks its instructions
+# at run time; the static build that `ort` downloads by default requires AVX.
+[env]
+ORT_LIB_PATH = { value = "vendor/onnxruntime", relative = true }
+ORT_PREFER_DYNAMIC_LINK = "1"

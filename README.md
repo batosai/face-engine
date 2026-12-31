@@ -95,7 +95,7 @@ The Cargo and npm manifests and lockfiles are at the repository root. Cargo buil
 
 ## Development
 
-Building from source requires Node.js 24, Rust 1.92 or later, a C/C++ toolchain, and OpenSSL development headers.
+Building from source requires Node.js 24, Rust 1.92 or later, and a C/C++ toolchain. `npm run build` first downloads Microsoft's ONNX Runtime into `vendor/` and checks its SHA-256 hash; run `npm run fetch:onnxruntime` before calling Cargo directly.
 
 ```sh
 npm ci
@@ -129,17 +129,17 @@ FACE_ENGINE_TEST_MANIFEST=tests/fixtures/manifest.json npm test
 
 `npm run --silent bench -- photos 400` runs 400 analyses at each of 1, 2, and 4 threads, using a separate process for each setting. It reports latency, throughput, and process memory usage.
 
-Local archives package the ESM API and its declarations separately from the Linux x64 addon. The application supplies the model files. The same x64 archives passed offline installation and runtime tests on Ubuntu 24.04 and Debian 13.7 with Node.js 24.22.1. The current addon requires `GLIBC_2.38` and `GLIBCXX_3.4.31`. Debian 12 ships older libraries and is incompatible with this build.
+Local archives package the ESM API and its declarations separately from the Linux x64 addon. The application supplies the model files. The addon loads `libonnxruntime.so.1` from its own folder. This library selects its instructions at run time, so processors without AVX, such as the Intel Celeron J3455, are supported. The same x64 archives passed offline installation and runtime tests on Ubuntu 24.04 and Debian 13.7 with Node.js 24.22.1. The addon requires `GLIBC_2.34`, and ONNX Runtime `GLIBCXX_3.4.22`. The archives also passed the runtime test on Debian 12.
 
 Install both archives from a consuming project.
 
 ```sh
 npm install --offline --ignore-scripts \
-  /path/to/artifacts/jrmc-face-engine-0.1.0.tgz \
-  /path/to/artifacts/jrmc-face-engine-linux-x64-gnu-0.1.0.tgz
+  /path/to/artifacts/jrmc-face-engine-0.1.1.tgz \
+  /path/to/artifacts/jrmc-face-engine-linux-x64-gnu-0.1.1.tgz
 ```
 
-The [Native packages workflow](.github/workflows/native-packages.yml) builds Linux x64 and ARM64 archives. Each job installs the archives offline in fresh Ubuntu 24.04 and Debian 13 containers, then tests detection, embedding generation, and comparison with synthetic graphs. The `.tgz` files are available as workflow artifacts after the checks pass.
+The [Native packages workflow](.github/workflows/native-packages.yml) builds Linux x64 and ARM64 archives. Each job installs the archives offline in fresh Ubuntu 24.04 and Debian 13 containers, then tests detection, embedding generation, and comparison with synthetic graphs. The x64 job repeats them on an emulated processor without AVX. The `.tgz` files are available as workflow artifacts after the checks pass.
 
 ## Photo library example
 
