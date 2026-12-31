@@ -1,6 +1,6 @@
 {
   "name": "@jrmc/face-engine",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "license": "MIT",
   "private": true,
   "repository": {
@@ -24,7 +24,8 @@
     "profiles/yunet-sface.json"
   ],
   "scripts": {
-    "build": "npm run build:native && tsc",
+    "build": "npm run fetch:onnxruntime && npm run build:native && tsc",
+    "fetch:onnxruntime": "node scripts/fetch-onnxruntime.ts",
     "build:native": "napi build --release --manifest-path crates/face-napi/Cargo.toml --output-dir build --platform --esm -- --locked",
     "typecheck": "tsc --noEmit",
     "check:models": "node dist/scripts/check-models.js",

@@ -7,6 +7,7 @@ import { promisify } from 'node:util'
 const execFileAsync = promisify(execFile)
 const architectures = ['x64', 'arm64'] as const
 const onnxNotices = ['ONNX-Runtime-LICENSE', 'ONNX-Runtime-ThirdPartyNotices.txt']
+const onnxLibrary = 'libonnxruntime.so.1'
 const localPathFields = new Set(['source_path', 'src_path', 'manifest_path'])
 
 type ProjectManifest = {
@@ -56,6 +57,7 @@ async function main([licenseDir, outputDirectory = 'artifacts', nativeDirectory 
     await cp('dist/src', join(core, 'dist', 'src'), { recursive: true })
     await copyFile(join(nativeDirectory, 'index.js'), join(core, 'build', 'index.js'))
     await copyFile(join(nativeDirectory, binary), join(platform, binary))
+    await copyFile(join(nativeDirectory, onnxLibrary), join(platform, onnxLibrary))
     await copyFile('README.md', join(core, 'README.md'))
     await copyFile('docs/usage.md', join(core, 'docs', 'usage.md'))
     await copyFile('profiles/yunet-sface.json', join(core, 'profiles', 'yunet-sface.json'))
@@ -78,7 +80,7 @@ async function main([licenseDir, outputDirectory = 'artifacts', nativeDirectory 
     })
     await writeManifest(platform, {
       name: platformName, version, license, repository, main: binary,
-      files: [binary, 'licenses/'],
+      files: [binary, onnxLibrary, 'licenses/'],
       os: ['linux'], cpu: [arch], libc: ['glibc'],
     })
 
